@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CONTRACT_ADDRESS,
   CHAIN_ID,
+  USING_LOCAL_DEPLOYMENT,
+  clearLocalDeployment,
   connectWallet,
   friendlyError,
   readContract,
@@ -17,6 +19,7 @@ import MyItems from "./components/MyItems.jsx";
 import Activity from "./components/Activity.jsx";
 import About from "./components/About.jsx";
 import Toasts from "./components/Toasts.jsx";
+import DeployShop from "./components/DeployShop.jsx";
 
 const PAGE = 100;
 const TABS = ["shop", "add", "mine", "activity", "about"];
@@ -187,18 +190,33 @@ export default function App() {
     <div className="app">
       <Header tab={tab} go={go} wallet={wallet} balance={balance} connect={connect} disconnect={disconnect} />
       <main className="container">
-        {!CONTRACT_ADDRESS && (
+        {USING_LOCAL_DEPLOYMENT && (
           <div className="banner warn">
-            The shop contract isn't deployed yet. Run <code>npm run deploy:sepolia</code> in <code>contracts/</code>{" "}
-            (see the README), then rebuild the site.
+            This browser is using a shop you deployed (<code>{CONTRACT_ADDRESS}</code>). Other visitors won't see it
+            until that address is committed to <code>frontend/src/contract.json</code>.{" "}
+            <button
+              className="btn ghost small"
+              onClick={() => {
+                clearLocalDeployment();
+                window.location.reload();
+              }}
+            >
+              Forget it
+            </button>
           </div>
         )}
         {loadError && <div className="banner warn">{loadError}</div>}
-        {tab === "shop" && <Shop {...props} />}
-        {tab === "add" && <AddItem {...props} />}
-        {tab === "mine" && <MyItems {...props} />}
-        {tab === "activity" && <Activity refreshKey={activityKey} items={items} />}
-        {tab === "about" && <About stats={stats} />}
+        {!CONTRACT_ADDRESS && tab !== "about" ? (
+          <DeployShop wallet={wallet} />
+        ) : (
+          <>
+            {tab === "shop" && <Shop {...props} />}
+            {tab === "add" && <AddItem {...props} />}
+            {tab === "mine" && <MyItems {...props} />}
+            {tab === "activity" && <Activity refreshKey={activityKey} items={items} />}
+            {tab === "about" && <About stats={stats} />}
+          </>
+        )}
       </main>
       <footer className="footer container">
         Loot Bazaar · runs on the Sepolia test network · test ETH only, no real money

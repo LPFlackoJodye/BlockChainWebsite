@@ -22,7 +22,7 @@ async function main() {
   fs.writeFileSync(
     out,
     JSON.stringify(
-      { address, chainId: Number(chainId), deployBlock: receipt.blockNumber, abi: artifact.abi },
+      { address, chainId: Number(chainId), deployBlock: receipt.blockNumber, abi: artifact.abi, bytecode: artifact.bytecode },
       null,
       2
     ) + "\n"
