@@ -4,9 +4,31 @@ import deployment from "../contract.json";
 export const CHAIN_ID = deployment.chainId; // 11155111 = Sepolia, 31337 = local Hardhat node
 export const CHAIN_HEX = "0x" + CHAIN_ID.toString(16);
 export const IS_LOCAL = CHAIN_ID === 31337;
-export const CONTRACT_ADDRESS = deployment.address;
-export const DEPLOY_BLOCK = deployment.deployBlock || 0;
 export const ABI = deployment.abi;
+export const BYTECODE = deployment.bytecode;
+
+// Address of a shop this browser deployed with the "Deploy the shop" button, used until
+// the address is committed to contract.json (then everyone sees the same shop).
+const LOCAL_KEY = `lootbazaar.shop.${CHAIN_ID}`;
+export function loadLocalDeployment() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+export function saveLocalDeployment(d) {
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(d));
+}
+export function clearLocalDeployment() {
+  localStorage.removeItem(LOCAL_KEY);
+}
+const local = deployment.address ? null : loadLocalDeployment();
+
+export const CONTRACT_ADDRESS = deployment.address || local?.address || null;
+export const DEPLOY_BLOCK = (deployment.address ? deployment.deployBlock : local?.deployBlock) || 0;
+/** true when the shop address comes from this browser only, not from contract.json */
+export const USING_LOCAL_DEPLOYMENT = !deployment.address && !!local?.address;
 
 // Public RPC used to show the shop before (or without) connecting a wallet.
 // Override with VITE_SEPOLIA_RPC_URL in frontend/.env if it is ever rate limited.

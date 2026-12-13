@@ -33,6 +33,19 @@ npm test          # 17 tests: creating, listing, buying, fees, re-listing, valid
 
 ## 3. Deploy the contract to Sepolia (once)
 
+### Option A: from the website with MetaMask (easiest)
+
+While no contract address is set, the website shows a **Deploy the shop** page.
+
+1. Open the site, **Connect wallet** (MetaMask on Sepolia) and click **Deploy the shop contract**.
+2. Confirm in MetaMask. The connected account becomes the **shop owner**, which receives the fees.
+3. The page shows the new `address` and `deployBlock`. Put them into `frontend/src/contract.json` and commit, so every
+   visitor uses that shop. Until then, only your browser uses it.
+
+No private key or terminal needed.
+
+### Option B: from the command line
+
 1. Make a **test-only** wallet account and fund it with Sepolia ETH. Never use a wallet that holds real money.
 2. Export its private key from your wallet and put it in `contracts/.env`:
 
