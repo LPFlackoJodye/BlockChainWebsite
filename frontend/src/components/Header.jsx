@@ -10,7 +10,7 @@ const NAV = [
   ["about", "How it works"],
 ];
 
-export default function Header({ tab, go, wallet, balance, connect, disconnect }) {
+export default function Header({ tab, go, isAdmin, wallet, balance, connect, disconnect }) {
   const [picker, setPicker] = useState(null); // list of wallets when choosing
 
   const onConnect = () => {
@@ -36,7 +36,7 @@ export default function Header({ tab, go, wallet, balance, connect, disconnect }
         </button>
 
         <nav className="nav">
-          {NAV.map(([key, label]) => (
+          {(isAdmin ? [...NAV, ["admin", "🛡️ Admin"]] : NAV).map(([key, label]) => (
             <button key={key} className={tab === key ? "active" : ""} onClick={() => go(key)}>
               {label}
             </button>

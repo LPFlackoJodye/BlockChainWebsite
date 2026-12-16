@@ -214,4 +214,82 @@ describe("GameItemShop", function () {
       await expect(shop.connect(alice).setFee(0)).to.be.revertedWithCustomError(shop, "OwnableUnauthorizedAccount");
     });
   });
+
+  describe("admins", function () {
+    it("makes the deployer the first admin", async function () {
+      expect(await shop.isAdmin(owner.address)).to.equal(true);
+      expect(await shop.isAdmin(alice.address)).to.equal(false);
+      expect(await shop.getAdmins()).to.deep.equal([owner.address]);
+    });
+
+    it("lets only the owner add and remove admins", async function () {
+      await expect(shop.connect(alice).addAdmin(bob.address)).to.be.revertedWithCustomError(
+        shop,
+        "OwnableUnauthorizedAccount"
+      );
+      await expect(shop.addAdmin(alice.address)).to.emit(shop, "AdminAdded").withArgs(alice.address);
+      expect(await shop.isAdmin(alice.address)).to.equal(true);
+      // An admin who is not the owner cannot add more admins.
+      await expect(shop.connect(alice).addAdmin(bob.address)).to.be.revertedWithCustomError(
+        shop,
+        "OwnableUnauthorizedAccount"
+      );
+      await expect(shop.removeAdmin(alice.address)).to.emit(shop, "AdminRemoved").withArgs(alice.address);
+      expect(await shop.isAdmin(alice.address)).to.equal(false);
+      expect(await shop.getAdmins()).to.deep.equal([owner.address]);
+      await expect(shop.removeAdmin(alice.address)).to.be.revertedWithCustomError(shop, "InvalidInput");
+    });
+
+    it("lets an admin remove any item, which burns it and clears its listing", async function () {
+      await create(alice, "1", { name: "A" });
+      await create(bob, "1", { name: "B" });
+      await create(alice, "0", { name: "C" });
+      await shop.addAdmin(carol.address);
+
+      await expect(shop.connect(bob).removeItem(1, "spam")).to.be.revertedWithCustomError(shop, "NotAdmin");
+      await expect(shop.connect(carol).removeItem(1, "spam"))
+        .to.emit(shop, "ItemRemoved")
+        .withArgs(1, alice.address, carol.address, "spam")
+        .and.to.emit(shop, "ListingCancelled");
+
+      await expect(shop.ownerOf(1)).to.be.reverted;
+      await expect(shop.getItem(1)).to.be.reverted;
+      await expect(shop.tokenURI(1)).to.be.reverted;
+      await expect(shop.connect(bob).buyItem(1, { value: E("1") })).to.be.revertedWithCustomError(shop, "NotForSale");
+      await expect(shop.removeItem(1, "again")).to.be.reverted;
+
+      expect((await shop.getItems(1, 10)).map((v) => v.item.name)).to.deep.equal(["B", "C"]);
+      expect((await shop.getItemsOf(alice.address)).map((v) => v.item.name)).to.deep.equal(["C"]);
+      expect(await shop.totalItems()).to.equal(3);
+      expect(await shop.activeItems()).to.equal(2);
+      expect(await shop.balanceOf(alice.address)).to.equal(1);
+
+      // The owner can remove items too, and new ids keep counting up.
+      await shop.removeItem(2, "");
+      await create(alice, "1", { name: "D" });
+      expect((await shop.getItems(1, 10)).map((v) => [Number(v.id), v.item.name])).to.deep.equal([
+        [3, "C"],
+        [4, "D"],
+      ]);
+    });
+
+    it("can close posting to everyone except admins", async function () {
+      await expect(shop.connect(alice).setPostingOpen(false)).to.be.revertedWithCustomError(shop, "NotAdmin");
+      await expect(shop.setPostingOpen(false)).to.emit(shop, "PostingStatusChanged").withArgs(false, owner.address);
+      expect(await shop.postingOpen()).to.equal(false);
+
+      await expect(create(alice)).to.be.revertedWithCustomError(shop, "PostingClosed");
+      await create(owner, "1", { name: "Admin item" });
+      await shop.addAdmin(bob.address);
+      await create(bob, "1", { name: "Mod item" });
+
+      // Trading keeps working while posting is closed.
+      await shop.connect(alice).buyItem(1, { value: E("1") });
+      await shop.connect(alice).listItem(1, E("2"));
+      await shop.connect(alice).cancelListing(1);
+
+      await shop.connect(bob).setPostingOpen(true);
+      await expect(create(alice, "1", { name: "Back open" })).to.emit(shop, "ItemCreated");
+    });
+  });
 });

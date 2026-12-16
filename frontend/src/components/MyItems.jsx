@@ -40,7 +40,7 @@ function ListControls({ item, busy, runTx, feeBps }) {
   );
 }
 
-export default function MyItems({ items, wallet, busy, runTx, stats, go }) {
+export default function MyItems({ items, wallet, busy, runTx, stats, go, isAdmin, removeItem }) {
   if (!wallet) {
     return (
       <div className="empty">
@@ -80,7 +80,7 @@ export default function MyItems({ items, wallet, busy, runTx, stats, go }) {
       ) : (
         <div className="grid">
           {mine.map((item) => (
-            <ItemCard key={item.id} item={item} wallet={wallet}>
+            <ItemCard key={item.id} item={item} wallet={wallet} busy={busy} onRemove={isAdmin ? removeItem : null}>
               <ListControls item={item} busy={busy} runTx={runTx} feeBps={stats?.feeBps ?? 250} />
             </ItemCard>
           ))}

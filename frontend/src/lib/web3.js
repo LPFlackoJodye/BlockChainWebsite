@@ -122,6 +122,9 @@ export function friendlyError(err) {
     NotForSale: "This item is no longer for sale. Someone may have just bought it.",
     WrongPrice: "The price changed. Refresh and try again.",
     CannotBuyOwnItem: "You can't buy your own item.",
+    NotAdmin: "Only admins can do that.",
+    PostingClosed: "Posting is closed by the admins right now.",
+    OwnableUnauthorizedAccount: "Only the shop owner can do that.",
     InvalidInput: `Invalid ${err.revert?.args?.[0] ?? "input"}. Check the form.`,
   };
   if (custom && messages[custom]) return messages[custom];

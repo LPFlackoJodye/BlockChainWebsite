@@ -15,7 +15,7 @@ const EMPTY = {
   list: true,
 };
 
-export default function AddItem({ wallet, busy, runTx, stats, go }) {
+export default function AddItem({ wallet, busy, runTx, stats, go, isAdmin, postingOpen }) {
   const [f, setF] = useState(EMPTY);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
@@ -43,6 +43,8 @@ export default function AddItem({ wallet, busy, runTx, stats, go }) {
   };
   const valid = Object.values(errors).every((e) => !e);
   const feePct = stats ? stats.feeBps / 100 : 2.5;
+
+  const closed = !postingOpen && !isAdmin;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -76,6 +78,14 @@ export default function AddItem({ wallet, busy, runTx, stats, go }) {
           Your item is minted as an NFT in your wallet. If you list it, anyone can buy it. You receive the price minus
           the {feePct}% shop fee.
         </p>
+
+        {!postingOpen && (
+          <div className="banner warn">
+            {isAdmin
+              ? "🔒 Posting is closed for everyone else. As an admin you can still create items."
+              : "🔒 Posting is currently closed by the admins. Please check back later."}
+          </div>
+        )}
 
         <label>
           Name
@@ -162,8 +172,14 @@ export default function AddItem({ wallet, busy, runTx, stats, go }) {
           </label>
         )}
 
-        <button className="btn primary big" disabled={!wallet || !valid || busy}>
-          {!wallet ? "Connect your wallet first" : f.list ? "Create & list item" : "Create item"}
+        <button className="btn primary big" disabled={!wallet || !valid || busy || closed}>
+          {closed
+            ? "Posting is closed"
+            : !wallet
+              ? "Connect your wallet first"
+              : f.list
+                ? "Create & list item"
+                : "Create item"}
         </button>
         <p className="muted small">Creating an item costs only gas, a tiny amount of Sepolia ETH.</p>
       </form>

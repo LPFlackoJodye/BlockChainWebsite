@@ -14,9 +14,12 @@ async function fetchEvents() {
     await Promise.all(ranges.map(([from, to]) => readContract.queryFilter("*", from, to)))
   ).flat();
 
-  const wanted = new Set(["ItemCreated", "ItemListed", "ItemSold", "ListingCancelled"]);
+  const wanted = new Set(["ItemCreated", "ItemListed", "ItemSold", "ListingCancelled", "ItemRemoved", "PostingStatusChanged", "AdminAdded", "AdminRemoved"]);
+  // A removal also emits ListingCancelled in the same transaction; show only the removal.
+  const removalTxs = new Set(logs.filter((l) => l.fragment?.name === "ItemRemoved").map((l) => l.transactionHash));
   const events = logs
     .filter((l) => l.fragment && wanted.has(l.fragment.name))
+    .filter((l) => !(l.fragment.name === "ListingCancelled" && removalTxs.has(l.transactionHash)))
     .sort((a, b) => b.blockNumber - a.blockNumber || b.index - a.index)
     .slice(0, 60);
 
@@ -67,6 +70,14 @@ export default function Activity({ refreshKey, items }) {
         return { icon: "🏷️", text: <>{short(a.seller)} listed <b>{label(a.id)}</b> for <b>{fmtEth(a.price, 6)} ETH</b></> };
       case "ListingCancelled":
         return { icon: "🚫", text: <>{short(a.seller)} took <b>{label(a.id)}</b> off sale</> };
+      case "ItemRemoved":
+        return { icon: "🗑️", text: <>Admin {short(a.admin)} removed <b>{label(a.id)}</b>{a.reason ? <> ({a.reason})</> : null}</> };
+      case "PostingStatusChanged":
+        return { icon: a.open ? "🔓" : "🔒", text: <>Admin {short(a.by)} {a.open ? "opened" : "closed"} posting</> };
+      case "AdminAdded":
+        return { icon: "🛡️", text: <>{short(a.account)} became an admin</> };
+      case "AdminRemoved":
+        return { icon: "🛡️", text: <>{short(a.account)} is no longer an admin</> };
       default:
         return { icon: "•", text: e.name };
     }

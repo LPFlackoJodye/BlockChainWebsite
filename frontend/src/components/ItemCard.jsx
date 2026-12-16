@@ -2,7 +2,7 @@ import { RARITIES, fmtEth, short } from "../lib/items.js";
 import { addressLink } from "../lib/web3.js";
 import ItemArt from "./ItemArt.jsx";
 
-export default function ItemCard({ item, wallet, busy, onBuy, children }) {
+export default function ItemCard({ item, wallet, busy, onBuy, onRemove, children }) {
   const rarity = RARITIES[item.rarity];
   const mine = wallet && wallet.address.toLowerCase() === item.owner.toLowerCase();
   return (
@@ -40,6 +40,11 @@ export default function ItemCard({ item, wallet, busy, onBuy, children }) {
           {onBuy && mine && item.forSale && <span className="tag">Your listing</span>}
         </div>
         {children}
+        {onRemove && (
+          <button className="btn danger small" disabled={busy} onClick={() => onRemove(item)}>
+            🗑 Remove (admin)
+          </button>
+        )}
       </div>
     </div>
   );

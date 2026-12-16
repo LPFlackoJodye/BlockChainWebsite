@@ -18,11 +18,12 @@ import AddItem from "./components/AddItem.jsx";
 import MyItems from "./components/MyItems.jsx";
 import Activity from "./components/Activity.jsx";
 import About from "./components/About.jsx";
+import Admin from "./components/Admin.jsx";
 import Toasts from "./components/Toasts.jsx";
 import DeployShop from "./components/DeployShop.jsx";
 
 const PAGE = 100;
-const TABS = ["shop", "add", "mine", "activity", "about"];
+const TABS = ["shop", "add", "mine", "activity", "about", "admin"];
 const tabFromHash = () => {
   const t = window.location.hash.replace("#", "");
   return TABS.includes(t) ? t : "shop";
@@ -39,6 +40,8 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
   const [busy, setBusy] = useState(false);
   const [activityKey, setActivityKey] = useState(0);
+  // { owner, postingOpen, admins: [address], feesAvailable }
+  const [shopState, setShopState] = useState(null);
   const toastId = useRef(0);
 
   useEffect(() => {
@@ -74,14 +77,26 @@ export default function App() {
       const total = Number(await readContract.totalItems());
       const pages = [];
       for (let from = 1; from <= total; from += PAGE) pages.push(readContract.getItems(from, PAGE));
-      const [results, totalSales, totalVolume, feeBps] = await Promise.all([
-        Promise.all(pages),
-        readContract.totalSales(),
-        readContract.totalVolume(),
-        readContract.feeBps(),
-      ]);
+      const [results, totalSales, totalVolume, feeBps, active, owner, postingOpen, admins, feesAvailable] =
+        await Promise.all([
+          Promise.all(pages),
+          readContract.totalSales(),
+          readContract.totalVolume(),
+          readContract.feeBps(),
+          readContract.activeItems(),
+          readContract.owner(),
+          readContract.postingOpen(),
+          readContract.getAdmins(),
+          readContract.feesAvailable(),
+        ]);
       setItems(results.flat().map(toItem));
-      setStats({ totalItems: total, totalSales: Number(totalSales), totalVolume, feeBps: Number(feeBps) });
+      setStats({
+        totalItems: Number(active),
+        totalSales: Number(totalSales),
+        totalVolume,
+        feeBps: Number(feeBps),
+      });
+      setShopState({ owner, postingOpen, admins: [...admins], feesAvailable });
       setLoadError(null);
     } catch (e) {
       console.error(e);
@@ -184,11 +199,22 @@ export default function App() {
 
   const buy = (item) => runTx(`Buying ${item.name}`, (c) => c.buyItem(item.id, { value: item.price }));
 
-  const props = { items, wallet, busy, runTx, buy, loading, stats, go };
+  const me = wallet?.address?.toLowerCase();
+  const isOwner = !!me && shopState?.owner?.toLowerCase() === me;
+  const isAdmin = isOwner || (!!me && !!shopState?.admins?.some((a) => a.toLowerCase() === me));
+  const postingOpen = shopState?.postingOpen ?? true;
+
+  const removeItem = (item) => {
+    const reason = window.prompt(`Remove "${item.name}" (#${item.id})? Optional reason:`, "");
+    if (reason === null) return; // cancelled
+    return runTx(`Removing ${item.name}`, (c) => c.removeItem(item.id, reason.slice(0, 200)));
+  };
+
+  const props = { items, wallet, busy, runTx, buy, loading, stats, go, isAdmin, isOwner, postingOpen, removeItem };
 
   return (
     <div className="app">
-      <Header tab={tab} go={go} wallet={wallet} balance={balance} connect={connect} disconnect={disconnect} />
+      <Header tab={tab} go={go} isAdmin={isAdmin} wallet={wallet} balance={balance} connect={connect} disconnect={disconnect} />
       <main className="container">
         {USING_LOCAL_DEPLOYMENT && (
           <div className="banner warn">
@@ -215,6 +241,7 @@ export default function App() {
             {tab === "mine" && <MyItems {...props} />}
             {tab === "activity" && <Activity refreshKey={activityKey} items={items} />}
             {tab === "about" && <About stats={stats} />}
+            {tab === "admin" && <Admin {...props} shopState={shopState} />}
           </>
         )}
       </main>

@@ -43,6 +43,7 @@ h1, h2, h3 { margin: 0 0 8px; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn.primary { background: linear-gradient(135deg, var(--accent), #5b8cff); }
+.btn.danger { background: #ff5c7a22; border-color: #ff5c7a66; color: #ffb3c1; }
 .btn.ghost { background: transparent; border-color: var(--line); }
 .btn.small { padding: 6px 10px; font-size: .85rem; }
 .btn.big { padding: 14px; font-size: 1.05rem; width: 100%; }
@@ -185,3 +186,13 @@ pre.code { background: var(--bg2); border: 1px solid var(--line); border-radius:
   .wallet .btn { padding: 8px 12px; font-size: .9rem; }
   .wallet-bal { display: none; }
 }
+
+/* ---------- admin ---------- */
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.admin-grid .card { padding: 20px; display: grid; gap: 12px; align-content: start; }
+.admin-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.admin-row:last-child { border-bottom: 0; }
+.admin-row code { font-size: .8rem; }
+.status-pill { font-weight: 700; padding: 4px 10px; border-radius: 99px; }
+.status-pill.open { background: #3ecf6e22; color: var(--ok); }
+.status-pill.closed { background: #ff5c7a22; color: var(--bad); }

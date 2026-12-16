@@ -28,7 +28,7 @@ frontend/    React + ethers.js website (Vite)
 ```bash
 cd contracts
 npm install
-npm test          # 17 tests: creating, listing, buying, fees, re-listing, validation, owner functions
+npm test          # 21 tests: creating, listing, buying, fees, re-listing, validation, owner and admin functions
 ```
 
 ## 3. Deploy the contract to Sepolia (once)
@@ -111,7 +111,11 @@ Import one of the private keys printed by `hardhat node` into your wallet. Befor
 | `cancelListing(id)` | item owner | Takes the item off sale |
 | `buyItem(id)` *(payable)* | anyone but the owner | Pays exactly the price, NFT goes to the buyer, seller gets price − fee |
 | `withdrawFees(to)` / `setFee(bps)` | shop owner | Collects fees / changes the fee (max 10%) |
+| `addAdmin(addr)` / `removeAdmin(addr)` | shop owner | Adds or removes a moderator (the deployer is the first admin) |
+| `removeItem(id, reason)` | admin | Deletes an item: burns its NFT and removes its listing |
+| `setPostingOpen(bool)` | admin | Opens or closes posting. While closed, only admins can create items; trading still works |
 | `getItems(from, count)`, `getItemsOf(addr)`, `getItem(id)`, `quote(id)` | view | Data for the website |
+| `isAdmin(addr)`, `getAdmins()`, `postingOpen()`, `activeItems()` | view | Admin and moderation state |
 | `tokenURI(id)` | view | On-chain JSON metadata, so wallets and explorers can show items too |
 
 **Why use a blockchain for this?**
@@ -129,6 +133,8 @@ Import one of the private keys printed by `hardhat node` into your wallet. Befor
 - **Input validation** on-chain: length limits, no quotes, backslashes or control characters (this keeps the on-chain
   JSON valid), and images must be a built-in `icon:` or an `https://` link (no `javascript:` or `http:`).
 - Fees are kept separately (`feesAvailable`) and only the owner (OpenZeppelin `Ownable`) can withdraw them.
+- **Roles:** the owner manages admins and fees; admins moderate (remove items, open or close posting) through the
+  `onlyAdmin` modifier. The website shows an **Admin** tab only to admin wallets, but the contract enforces it.
 
 ### Website: `frontend/`
 

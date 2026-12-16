@@ -18,6 +18,8 @@ import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
  *    NFT moves to the buyer in the same transaction.
  *  - Owners can re-list items they bought, change the price or take them off sale.
  *  - All item data lives on-chain, so the website needs no server or database.
+ *  - Admins (the owner plus anyone the owner adds) moderate the shop: they can
+ *    remove any item and can close posting so only admins can create items.
  */
 contract GameItemShop is ERC721, Ownable, ReentrancyGuard {
     using Strings for uint256;
@@ -76,6 +78,13 @@ contract GameItemShop is ERC721, Ownable, ReentrancyGuard {
     uint256 public totalVolume;
     uint256 public feesCollected; // all-time
     uint256 public feesAvailable; // not yet withdrawn by the owner
+    uint256 public removedItems; // items deleted by admins
+
+    /// Moderators. The owner is always treated as an admin.
+    mapping(address => bool) public admins;
+    address[] internal adminList;
+    /// When false, only admins can create new items.
+    bool public postingOpen = true;
 
     // ------------------------------------------------------------------
     // Events & errors
@@ -87,6 +96,10 @@ contract GameItemShop is ERC721, Ownable, ReentrancyGuard {
     event ItemSold(uint256 indexed id, address indexed seller, address indexed buyer, uint256 price, uint256 fee);
     event FeeChanged(uint256 feeBps);
     event FeesWithdrawn(address indexed to, uint256 amount);
+    event AdminAdded(address indexed account);
+    event AdminRemoved(address indexed account);
+    event PostingStatusChanged(bool open, address indexed by);
+    event ItemRemoved(uint256 indexed id, address indexed owner, address indexed admin, string reason);
 
     error NotItemOwner();
     error NotForSale();
@@ -95,8 +108,75 @@ contract GameItemShop is ERC721, Ownable, ReentrancyGuard {
     error InvalidInput(string field);
     error FeeTooHigh();
     error TransferFailed();
+    error NotAdmin();
+    error PostingClosed();
 
-    constructor() ERC721("Game Item Shop", "ITEM") Ownable(msg.sender) {}
+    /// The deployer becomes the owner and the first admin.
+    constructor() ERC721("Game Item Shop", "ITEM") Ownable(msg.sender) {
+        _addAdmin(msg.sender);
+    }
+
+    modifier onlyAdmin() {
+        if (!isAdmin(msg.sender)) revert NotAdmin();
+        _;
+    }
+
+    // ------------------------------------------------------------------
+    // Admins & moderation
+    // ------------------------------------------------------------------
+
+    function isAdmin(address account) public view returns (bool) {
+        return admins[account] || account == owner();
+    }
+
+    /// Owner adds a moderator.
+    function addAdmin(address account) external onlyOwner {
+        if (account == address(0)) revert InvalidInput("account");
+        _addAdmin(account);
+    }
+
+    /// Owner removes a moderator. The owner itself always stays an admin.
+    function removeAdmin(address account) external onlyOwner {
+        if (!admins[account]) revert InvalidInput("account");
+        admins[account] = false;
+        for (uint256 i = 0; i < adminList.length; i++) {
+            if (adminList[i] == account) {
+                adminList[i] = adminList[adminList.length - 1];
+                adminList.pop();
+                break;
+            }
+        }
+        emit AdminRemoved(account);
+    }
+
+    /// Current admins (the owner is listed too).
+    function getAdmins() external view returns (address[] memory) {
+        return adminList;
+    }
+
+    /// Open or close posting. While closed, only admins can create items.
+    /// Buying, re-listing and taking items off sale keep working.
+    function setPostingOpen(bool open) external onlyAdmin {
+        postingOpen = open;
+        emit PostingStatusChanged(open, msg.sender);
+    }
+
+    /// Delete an item (e.g. inappropriate content). Its NFT is burned and its listing removed.
+    function removeItem(uint256 id, string calldata reason) external onlyAdmin {
+        address itemOwner = ownerOf(id); // reverts for unknown / already removed ids
+        if (bytes(reason).length > MAX_DESCRIPTION) revert InvalidInput("reason");
+        _burn(id); // _update below also clears the listing
+        delete items[id];
+        removedItems += 1;
+        emit ItemRemoved(id, itemOwner, msg.sender, reason);
+    }
+
+    function _addAdmin(address account) internal {
+        if (admins[account]) return;
+        admins[account] = true;
+        adminList.push(account);
+        emit AdminAdded(account);
+    }
 
     // ------------------------------------------------------------------
     // Creating & listing
@@ -114,6 +194,7 @@ contract GameItemShop is ERC721, Ownable, ReentrancyGuard {
         uint8 rarity,
         uint256 price
     ) external returns (uint256 id) {
+        if (!postingOpen && !isAdmin(msg.sender)) revert PostingClosed();
         _checkText(name, 1, MAX_NAME, "name");
         _checkText(description, 0, MAX_DESCRIPTION, "description");
         _checkText(category, 1, MAX_CATEGORY, "category");
@@ -213,8 +294,14 @@ contract GameItemShop is ERC721, Ownable, ReentrancyGuard {
     // Views for the website
     // ------------------------------------------------------------------
 
+    /// Number of ids ever created (including removed ones). Ids run from 1 to this.
     function totalItems() public view returns (uint256) {
         return nextId - 1;
+    }
+
+    /// Items that still exist.
+    function activeItems() external view returns (uint256) {
+        return nextId - 1 - removedItems;
     }
 
     function getItem(uint256 id) public view returns (ItemView memory v) {
@@ -223,7 +310,7 @@ contract GameItemShop is ERC721, Ownable, ReentrancyGuard {
         v = ItemView({id: id, owner: owner_, price: l.price, forSale: l.price > 0, item: items[id]});
     }
 
-    /// Items with ids in [fromId, fromId + count), newest last.
+    /// Existing items with ids in [fromId, fromId + count), newest last. Removed ids are skipped.
     function getItems(uint256 fromId, uint256 count) external view returns (ItemView[] memory out) {
         uint256 total = totalItems();
         if (fromId == 0) fromId = 1;
@@ -231,8 +318,12 @@ contract GameItemShop is ERC721, Ownable, ReentrancyGuard {
         uint256 end = fromId + count - 1;
         if (end > total) end = total;
         out = new ItemView[](end + 1 - fromId);
+        uint256 n;
         for (uint256 id = fromId; id <= end; id++) {
-            out[id - fromId] = getItem(id);
+            if (_ownerOf(id) != address(0)) out[n++] = getItem(id);
+        }
+        assembly {
+            mstore(out, n) // shrink the array to the items actually found
         }
     }
 

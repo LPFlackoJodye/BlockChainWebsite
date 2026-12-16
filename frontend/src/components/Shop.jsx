@@ -9,7 +9,7 @@ const SORTS = {
   rarity: (a, b) => b.rarity - a.rarity || b.id - a.id,
 };
 
-export default function Shop({ items, wallet, busy, buy, loading, stats, go }) {
+export default function Shop({ items, wallet, busy, buy, loading, stats, go, isAdmin, postingOpen, removeItem }) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [rarity, setRarity] = useState("");
@@ -66,6 +66,9 @@ export default function Shop({ items, wallet, busy, buy, loading, stats, go }) {
         </div>
       </section>
 
+      {!postingOpen && (
+        <div className="banner warn">🔒 Posting is closed by the admins. You can still buy and resell items.</div>
+      )}
       <section className="filters">
         <input placeholder="Search items…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -112,7 +115,7 @@ export default function Shop({ items, wallet, busy, buy, loading, stats, go }) {
       ) : (
         <div className="grid">
           {shown.map((item) => (
-            <ItemCard key={item.id} item={item} wallet={wallet} busy={busy} onBuy={buy} />
+            <ItemCard key={item.id} item={item} wallet={wallet} busy={busy} onBuy={buy} onRemove={isAdmin ? removeItem : null} />
           ))}
         </div>
       )}
